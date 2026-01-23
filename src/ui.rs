@@ -1,25 +1,69 @@
 use ratatui::{
     Frame,
-    layout::{Constraint, Layout},
-    widgets::{Block, Borders, Paragraph},
+    layout::{Alignment, Constraint, Layout},
+    style::{Color, Style},
+    widgets::{Block, Borders, List, ListItem, Paragraph},
 };
 
-use crate::app::App;
+use crate::app::{App, Focus};
 
-pub fn render(frame: &mut Frame, _app: &App) {
+pub fn render(frame: &mut Frame, app: &App) {
     let area = frame.area();
 
-    let chunks = Layout::vertical([
-        Constraint::Length(3),
-        Constraint::Min(0),
+    let chunks = Layout::horizontal([
+        Constraint::Percentage(20),
+        Constraint::Percentage(80),
     ])
     .split(area);
 
-    let title = Paragraph::new("Welcome to dbls!")
-        .block(Block::default().borders(Borders::ALL).title("Header"));
-    frame.render_widget(title, chunks[0]);
+    let table_view = chunks[0];
+    let right = chunks[1];
+
+    let right_chunks = Layout::vertical([
+        Constraint::Percentage(50),
+        Constraint::Percentage(50),
+    ])
+    .split(right);
+
+    let query_view = right_chunks[0];
+    let data_view = right_chunks[1];
+
+    // Render tables list
+    let table_items: Vec<ListItem> = app
+        .tables_list.tables
+        .iter()
+        .map(|t| ListItem::new(t.as_str()))
+        .collect();
+
+    let tables_list = List::new(table_items).block(
+        Block::default()
+            .borders(Borders::ALL)
+            .border_style(get_focus_view_style_or_default(app, Focus::TableView))
+            .title("Tables").title_alignment(Alignment::Center),
+    );
+    frame.render_widget(tables_list, table_view);
 
     let body = Paragraph::new("Press 'q' to quit.")
-        .block(Block::default().borders(Borders::ALL).title("Body"));
-    frame.render_widget(body, chunks[1]);
+        .block(
+            Block::default()
+            .borders(Borders::ALL)
+            .border_style(get_focus_view_style_or_default(app, Focus::QueryView))
+            .title("Query").title_alignment(Alignment::Center)
+        );
+    frame.render_widget(body, query_view);
+
+    let rows = Paragraph::new("Rows would be coming here bruh")
+        .block(
+            Block::default()
+            .border_style(get_focus_view_style_or_default(app, Focus::DataView))
+            .borders(Borders::ALL).title("Rows").title_alignment(Alignment::Center));
+    frame.render_widget(rows, data_view);
+}
+
+pub fn get_focus_view_style_or_default(app: &App, focus: Focus) -> Style {
+    if app.focus == focus {
+        Style::default().fg(Color::Green)
+    } else {
+        Style::default().fg(Color::Cyan)
+    }
 }

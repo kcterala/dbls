@@ -1,10 +1,33 @@
+use ratatui::widgets::ListState;
+
 pub struct App {
     pub running: bool,
+    pub tables_list: TableList,
+    pub focus: Focus,
+}
+
+#[derive(PartialEq)]
+pub enum Focus {
+    TableView,
+    QueryView,
+    DataView
+}
+
+pub struct TableList {
+    pub tables: Vec<String>,
+    pub state: ListState
 }
 
 impl Default for App {
     fn default() -> Self {
-        Self { running: true }
+        Self {
+            running: true,
+            focus: Focus::TableView,
+            tables_list: TableList {
+                tables: Vec::new(),
+                state: ListState::default()
+            },
+        }
     }
 }
 
@@ -13,7 +36,13 @@ impl App {
         Self::default()
     }
 
+    pub fn set_tables(&mut self, tables: Vec<String>) {
+        self.tables_list.tables = tables;
+    }
+
     pub fn quit(&mut self) {
         self.running = false;
     }
+
+
 }
