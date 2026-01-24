@@ -1,13 +1,15 @@
 use ratatui::{
     Frame,
     layout::{Alignment, Constraint, Layout},
-    style::{Color, Style},
+    style::{Color, Modifier, Style, palette::tailwind::SLATE},
     widgets::{Block, Borders, List, ListItem, Paragraph},
 };
 
 use crate::app::{App, Focus};
 
-pub fn render(frame: &mut Frame, app: &App) {
+const SELECTED_STYLE: Style = Style::new().bg(SLATE.c800).add_modifier(Modifier::BOLD);
+
+pub fn render(frame: &mut Frame, app: &mut App) {
     let area = frame.area();
 
     let chunks = Layout::horizontal([
@@ -40,8 +42,11 @@ pub fn render(frame: &mut Frame, app: &App) {
             .borders(Borders::ALL)
             .border_style(get_focus_view_style_or_default(app, Focus::TableView))
             .title("Tables").title_alignment(Alignment::Center),
-    );
-    frame.render_widget(tables_list, table_view);
+        ).highlight_style(SELECTED_STYLE).highlight_symbol(">")
+            .highlight_spacing(ratatui::widgets::HighlightSpacing::Always);
+
+            
+    frame.render_stateful_widget(tables_list, table_view, &mut app.tables_list.state);
 
     let body = Paragraph::new("Press 'q' to quit.")
         .block(

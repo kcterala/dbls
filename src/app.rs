@@ -1,3 +1,4 @@
+use crossterm::event::{KeyCode, KeyEvent, KeyEventKind};
 use ratatui::widgets::ListState;
 
 pub struct App {

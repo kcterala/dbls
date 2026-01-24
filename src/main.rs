@@ -5,14 +5,14 @@ mod ui;
 use std::io;
 
 use crossterm::{
-    event::{self, Event, KeyCode, KeyEventKind},
-    terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
-    ExecutableCommand,
+    ExecutableCommand, event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers}, terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode}
 };
 use ratatui::prelude::*;
 
 use app::App;
 use db::Database;
+
+use crate::app::Focus;
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -34,11 +34,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Main loop
     while app.running {
-        terminal.draw(|frame| ui::render(frame, &app))?;
+        terminal.draw(|frame| ui::render(frame, &mut app))?;
 
         if event::poll(std::time::Duration::from_millis(16))? {
             if let Event::Key(key) = event::read()? {
-                if key.kind == KeyEventKind::Press && key.code == KeyCode::Char('q') {
+
+                if (app.focus == Focus::TableView) {
+                    handle_key_in_table_view(&mut app, key);
+                }
+                if key.kind == KeyEventKind::Press && key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL) {
                     app.quit();
                 }
 
@@ -46,11 +50,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     app.focus = app::Focus::TableView
                 }
 
-                if key.kind == KeyEventKind::Press && key.code == KeyCode::Char('Q') {
-                    app.focus = app::Focus::DataView
+                if key.kind == KeyEventKind::Press && key.code == KeyCode::Char('q') {
+                    app.focus = app::Focus::QueryView
                 }
 
-                if key.kind == KeyEventKind::Press && key.code == KeyCode::Char('d') {
+                if key.kind == KeyEventKind::Press && key.code == KeyCode::Char('r') {
                     app.focus = app::Focus::DataView
                 }
             }
@@ -63,3 +67,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     Ok(())
 }
+
+
+pub fn handle_key_in_table_view(app: &mut App, key: KeyEvent) {
+    if key.kind == KeyEventKind::Press && key.code == KeyCode::Char('j') {
+        app.tables_list.state.select_next();
+    }
+
+    if key.kind == KeyEventKind::Press && key.code == KeyCode::Char('k') {
+        app.tables_list.state.select_previous();
+    }
+
+    if key.kind == KeyEventKind::Press && key.code == KeyCode::Enter {
+        // Show the data in data view
+    }
+}
+
