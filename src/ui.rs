@@ -92,37 +92,47 @@ pub fn render_schema(frame: &mut Frame, app: &mut App, table_area: Rect) {
 }
 
 pub fn render_table_data(frame: &mut Frame, app: &mut App, data_area: Rect) {
-    let columns_headers = &app.table_data.columns_headers;
+    let column_headers = &app.table_data.column_headers;
 
     let header_style = Style::default()
         .fg(tailwind::YELLOW.c300)
         .bg(tailwind::BLACK);
 
-    let header = columns_headers
-        .into_iter()
+    let header = column_headers
+        .iter()
         .map(|cell| Cell::from(cell.as_str()))
         .collect::<Row>()
         .style(header_style)
         .height(1);
 
+    let null_style = Style::default()
+        .add_modifier(Modifier::DIM)
+        .add_modifier(Modifier::ITALIC);
+
     let rows = app.table_data.rows
         .iter()
         .enumerate()
         .map(|(i, row_data)| {
-            let color = match i % 2 {
-                0 => tailwind::SLATE.c800,
-                _ => tailwind::SLATE.c900,
+            let bg_color = match i % 2 {
+                0 => tailwind::ZINC.c800,
+                _ => tailwind::ZINC.c900,
             };
 
             row_data
                 .iter()
-                .map(|cell| Cell::from(cell.as_str()))
+                .map(|cell| {
+                    if cell.is_null {
+                        Cell::from(cell.value.as_str()).style(null_style)
+                    } else {
+                        Cell::from(cell.value.as_str())
+                    }
+                })
                 .collect::<Row>()
-                .style(Style::default().bg(color))
+                .style(Style::default().bg(bg_color))
                 .height(1)
         });
 
-    let column_count = columns_headers.len().max(1); // avoid empty table panic
+    let column_count = column_headers.len().max(1); // avoid empty table panic
 
     let constraints: Vec<Constraint> =
         (0..column_count).map(|_| Constraint::Ratio(1, column_count as u32)).collect();

@@ -14,11 +14,9 @@ pub fn get_focus_view_style_or_default(app: &App, focus: Focus) -> Style {
 }
 
 pub fn get_title(title: &str) -> Line<'_> {
-    let title = Line::from(vec![
+    Line::from(vec![
         Span::raw(" "),
         Span::styled(title, Style::default().bold()),
         Span::raw(" "),
-    ]);
-
-    title
+    ])
 }
