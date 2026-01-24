@@ -92,14 +92,14 @@ pub fn render_schema(frame: &mut Frame, app: &mut App, table_area: Rect) {
 }
 
 pub fn render_table_data(frame: &mut Frame, app: &mut App, data_area: Rect) {
-    let columns_headers = &app.table_data.columns_headers;
+    let column_headers = &app.table_data.column_headers;
 
     let header_style = Style::default()
         .fg(tailwind::YELLOW.c300)
         .bg(tailwind::BLACK);
 
-    let header = columns_headers
-        .into_iter()
+    let header = column_headers
+        .iter()
         .map(|cell| Cell::from(cell.as_str()))
         .collect::<Row>()
         .style(header_style)
@@ -122,7 +122,7 @@ pub fn render_table_data(frame: &mut Frame, app: &mut App, data_area: Rect) {
                 .height(1)
         });
 
-    let column_count = columns_headers.len().max(1); // avoid empty table panic
+    let column_count = column_headers.len().max(1); // avoid empty table panic
 
     let constraints: Vec<Constraint> =
         (0..column_count).map(|_| Constraint::Ratio(1, column_count as u32)).collect();

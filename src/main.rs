@@ -91,7 +91,7 @@ pub async fn handle_key_in_table_view(app: &mut App, db: &Database, key: KeyEven
         let selected_table = &app.tables_list.tables[selected_table_index];
         let column_headers = db.get_columns(&selected_table).await.unwrap();
         let rows = db.get_data(&selected_table).await.unwrap();
-        app.table_data.columns_headers = column_headers;
+        app.table_data.column_headers = column_headers;
         app.table_data.rows = rows;
     }
 }
