@@ -1,74 +1,143 @@
+use crate::{
+    app::{App, Focus},
+    ui::utils::{get_focus_view_style_or_default, get_title},
+};
 use ratatui::{
     Frame,
-    layout::{Alignment, Constraint, Layout},
-    style::{Color, Modifier, Style, palette::tailwind::SLATE},
-    widgets::{Block, Borders, List, ListItem, Paragraph},
+    layout::{Alignment, Constraint, Layout, Rect},
+    style::{
+        Modifier, Style,
+        palette::tailwind::{self, SLATE},
+    },
+    widgets::{Block, BorderType, Borders, Cell, List, ListItem, Padding, Paragraph, Row, Table},
 };
 
-use crate::app::{App, Focus};
+mod utils;
 
-const SELECTED_STYLE: Style = Style::new().bg(SLATE.c800).add_modifier(Modifier::BOLD);
+const SELECTED_STYLE: Style = Style::new()
+    .bg(SLATE.c800)
+    .fg(tailwind::YELLOW.c300)
+    .add_modifier(Modifier::BOLD);
 
 pub fn render(frame: &mut Frame, app: &mut App) {
     let area = frame.area();
 
-    let chunks = Layout::horizontal([
-        Constraint::Percentage(20),
-        Constraint::Percentage(80),
-    ])
-    .split(area);
+    let chunks = Layout::horizontal([Constraint::Percentage(20), Constraint::Percentage(80)])
+        .horizontal_margin(2)
+        .vertical_margin(1)
+        .split(area);
 
-    let table_view = chunks[0];
+    render_schema(frame, app, chunks[0]);
+
     let right = chunks[1];
+    render_right_chunks(frame, app, right);
+}
 
-    let right_chunks = Layout::vertical([
-        Constraint::Percentage(50),
-        Constraint::Percentage(50),
-    ])
-    .split(right);
+pub fn render_right_chunks(frame: &mut Frame, app: &mut App, right: Rect) {
+    let show_query_view = app.focus == Focus::QueryView;
 
-    let query_view = right_chunks[0];
-    let data_view = right_chunks[1];
+    let mut query_view: Option<Rect> = None;
+    let mut data_view: Option<Rect> = None;
 
-    // Render tables list
+    if show_query_view {
+        let right_chunks =
+            Layout::vertical([Constraint::Percentage(50), Constraint::Percentage(50)]).split(right);
+
+        query_view = Some(right_chunks[0]);
+        data_view = Some(right_chunks[1]);
+    } else {
+        data_view = Some(right);
+    }
+
+    if let Some(query_area) = query_view {
+        let body = Paragraph::new("Press 'q' to quit.").block(
+            Block::default()
+                .borders(Borders::ALL)
+                .border_type(BorderType::Rounded)
+                .border_style(get_focus_view_style_or_default(app, Focus::QueryView))
+                .title(get_title("Query"))
+                .title_alignment(Alignment::Center),
+        );
+        frame.render_widget(body, query_area);
+    }
+
+    if let Some(data_area) = data_view {
+        render_table_data(frame, app, data_area);
+    }
+}
+
+pub fn render_schema(frame: &mut Frame, app: &mut App, table_area: Rect) {
     let table_items: Vec<ListItem> = app
-        .tables_list.tables
+        .tables_list
+        .tables
         .iter()
         .map(|t| ListItem::new(t.as_str()))
         .collect();
 
-    let tables_list = List::new(table_items).block(
-        Block::default()
-            .borders(Borders::ALL)
-            .border_style(get_focus_view_style_or_default(app, Focus::TableView))
-            .title("Tables").title_alignment(Alignment::Center),
-        ).highlight_style(SELECTED_STYLE).highlight_symbol(">")
-            .highlight_spacing(ratatui::widgets::HighlightSpacing::Always);
+    let block = Block::default()
+        .borders(Borders::ALL)
+        .border_type(BorderType::Double)
+        .padding(Padding::new(2, 2, 1, 1))
+        .border_style(get_focus_view_style_or_default(app, Focus::TableView))
+        .title(get_title("Tables"))
+        .title_alignment(Alignment::Center);
 
-            
-    frame.render_stateful_widget(tables_list, table_view, &mut app.tables_list.state);
+    let tables_list = List::new(table_items)
+        .block(block)
+        .highlight_style(SELECTED_STYLE)
+        .highlight_symbol("> ")
+        .highlight_spacing(ratatui::widgets::HighlightSpacing::Always);
 
-    let body = Paragraph::new("Press 'q' to quit.")
-        .block(
-            Block::default()
-            .borders(Borders::ALL)
-            .border_style(get_focus_view_style_or_default(app, Focus::QueryView))
-            .title("Query").title_alignment(Alignment::Center)
-        );
-    frame.render_widget(body, query_view);
-
-    let rows = Paragraph::new("Rows would be coming here bruh")
-        .block(
-            Block::default()
-            .border_style(get_focus_view_style_or_default(app, Focus::DataView))
-            .borders(Borders::ALL).title("Rows").title_alignment(Alignment::Center));
-    frame.render_widget(rows, data_view);
+    frame.render_stateful_widget(tables_list, table_area, &mut app.tables_list.state);
 }
 
-pub fn get_focus_view_style_or_default(app: &App, focus: Focus) -> Style {
-    if app.focus == focus {
-        Style::default().fg(Color::Green)
-    } else {
-        Style::default().fg(Color::Cyan)
-    }
+pub fn render_table_data(frame: &mut Frame, app: &mut App, data_area: Rect) {
+    let columns_headers = &app.table_data.columns_headers;
+
+    let header_style = Style::default()
+        .fg(tailwind::YELLOW.c300)
+        .bg(tailwind::BLACK);
+
+    let header = columns_headers
+        .into_iter()
+        .map(|cell| Cell::from(cell.as_str()))
+        .collect::<Row>()
+        .style(header_style)
+        .height(1);
+
+    let rows = app.table_data.rows
+        .iter()
+        .enumerate()
+        .map(|(i, row_data)| {
+            let color = match i % 2 {
+                0 => tailwind::SLATE.c800,
+                _ => tailwind::SLATE.c900,
+            };
+
+            row_data
+                .iter()
+                .map(|cell| Cell::from(cell.as_str()))
+                .collect::<Row>()
+                .style(Style::default().bg(color))
+                .height(1)
+        });
+
+    let column_count = columns_headers.len().max(1); // avoid empty table panic
+
+    let constraints: Vec<Constraint> =
+        (0..column_count).map(|_| Constraint::Ratio(1, column_count as u32)).collect();
+    let table = Table::new(rows, constraints)
+        .header(header)
+        .column_spacing(3)
+        .row_highlight_style(SELECTED_STYLE)
+        .block(
+            Block::default()
+                .border_type(BorderType::Double)
+                .border_style(get_focus_view_style_or_default(app, Focus::DataView))
+                .borders(Borders::ALL)
+                .title(get_title("Rows"))
+                .title_alignment(Alignment::Center),
+        );
+
+    frame.render_widget(table, data_area);
 }

@@ -5,7 +5,9 @@ mod ui;
 use std::io;
 
 use crossterm::{
-    ExecutableCommand, event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers}, terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode}
+    ExecutableCommand,
+    event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers},
+    terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
 use ratatui::prelude::*;
 
@@ -38,11 +40,14 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         if event::poll(std::time::Duration::from_millis(16))? {
             if let Event::Key(key) = event::read()? {
-
-                if (app.focus == Focus::TableView) {
-                    handle_key_in_table_view(&mut app, key);
+                if app.focus == Focus::TableView {
+                    handle_key_in_table_view(&mut app, &db, key).await;
                 }
-                if key.kind == KeyEventKind::Press && key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL) {
+
+                if key.kind == KeyEventKind::Press
+                    && key.code == KeyCode::Char('c')
+                    && key.modifiers.contains(KeyModifiers::CONTROL)
+                {
                     app.quit();
                 }
 
@@ -50,9 +55,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     app.focus = app::Focus::TableView
                 }
 
-                if key.kind == KeyEventKind::Press && key.code == KeyCode::Char('q') {
-                    app.focus = app::Focus::QueryView
-                }
+                // TODO: Hiding query view for now.
+                // if key.kind == KeyEventKind::Press && key.code == KeyCode::Char('q') {
+                //     match app.focus {
+                //         Focus::QueryView => app.focus = Focus::DataView,
+                //         _ => app.focus = Focus::QueryView,
+                //     }
+                // }
 
                 if key.kind == KeyEventKind::Press && key.code == KeyCode::Char('r') {
                     app.focus = app::Focus::DataView
@@ -68,8 +77,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-
-pub fn handle_key_in_table_view(app: &mut App, key: KeyEvent) {
+pub async fn handle_key_in_table_view(app: &mut App, db: &Database, key: KeyEvent) {
     if key.kind == KeyEventKind::Press && key.code == KeyCode::Char('j') {
         app.tables_list.state.select_next();
     }
@@ -79,7 +87,11 @@ pub fn handle_key_in_table_view(app: &mut App, key: KeyEvent) {
     }
 
     if key.kind == KeyEventKind::Press && key.code == KeyCode::Enter {
-        // Show the data in data view
+        let selected_table_index = app.tables_list.state.selected().unwrap();
+        let selected_table = &app.tables_list.tables[selected_table_index];
+        let column_headers = db.get_columns(&selected_table).await.unwrap();
+        let rows = db.get_data(&selected_table).await.unwrap();
+        app.table_data.columns_headers = column_headers;
+        app.table_data.rows = rows;
     }
 }
-
