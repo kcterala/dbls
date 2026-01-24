@@ -1,6 +1,8 @@
 use ratatui::widgets::ListState;
 use std::vec;
 
+use crate::db::CellValue;
+
 pub struct App {
     pub running: bool,
     pub tables_list: TableList,
@@ -22,7 +24,7 @@ pub struct TableList {
 
 pub struct TableData {
     pub column_headers: Vec<String>,
-    pub rows: Vec<Vec<String>>,
+    pub rows: Vec<Vec<CellValue>>,
 }
 
 impl Default for App {

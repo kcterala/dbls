@@ -105,20 +105,30 @@ pub fn render_table_data(frame: &mut Frame, app: &mut App, data_area: Rect) {
         .style(header_style)
         .height(1);
 
+    let null_style = Style::default()
+        .add_modifier(Modifier::DIM)
+        .add_modifier(Modifier::ITALIC);
+
     let rows = app.table_data.rows
         .iter()
         .enumerate()
         .map(|(i, row_data)| {
-            let color = match i % 2 {
-                0 => tailwind::SLATE.c800,
-                _ => tailwind::SLATE.c900,
+            let bg_color = match i % 2 {
+                0 => tailwind::ZINC.c800,
+                _ => tailwind::ZINC.c900,
             };
 
             row_data
                 .iter()
-                .map(|cell| Cell::from(cell.as_str()))
+                .map(|cell| {
+                    if cell.is_null {
+                        Cell::from(cell.value.as_str()).style(null_style)
+                    } else {
+                        Cell::from(cell.value.as_str())
+                    }
+                })
                 .collect::<Row>()
-                .style(Style::default().bg(color))
+                .style(Style::default().bg(bg_color))
                 .height(1)
         });
 

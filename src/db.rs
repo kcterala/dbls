@@ -1,62 +1,21 @@
-use sqlx::{Error, Row, mysql::MySqlPool, mysql::MySqlRow, Column, TypeInfo};
+use sqlx::{Error, Row, mysql::MySqlPool};
 
-fn get_column_value_as_string(row: &MySqlRow, index: usize) -> String {
-    let column = row.column(index);
-    let type_name = column.type_info().name();
+#[derive(Clone)]
+pub struct CellValue {
+    pub value: String,
+    pub is_null: bool,
+}
 
-    match type_name {
-        "BOOLEAN" | "TINYINT(1)" => row
-            .try_get::<Option<bool>, _>(index)
-            .ok()
-            .flatten()
-            .map(|v| v.to_string())
-            .unwrap_or_default(),
-        "TINYINT" | "SMALLINT" | "MEDIUMINT" | "INT" | "BIGINT" => row
-            .try_get::<Option<i64>, _>(index)
-            .ok()
-            .flatten()
-            .map(|v| v.to_string())
-            .unwrap_or_default(),
-        "TINYINT UNSIGNED" | "SMALLINT UNSIGNED" | "MEDIUMINT UNSIGNED" | "INT UNSIGNED" | "BIGINT UNSIGNED" => row
-            .try_get::<Option<u64>, _>(index)
-            .ok()
-            .flatten()
-            .map(|v| v.to_string())
-            .unwrap_or_default(),
-        "FLOAT" | "DOUBLE" => row
-            .try_get::<Option<f64>, _>(index)
-            .ok()
-            .flatten()
-            .map(|v| v.to_string())
-            .unwrap_or_default(),
-        "DECIMAL" => row
-            .try_get::<Option<String>, _>(index)
-            .ok()
-            .flatten()
-            .unwrap_or_default(),
-        "DATE" => row
-            .try_get::<Option<chrono::NaiveDate>, _>(index)
-            .ok()
-            .flatten()
-            .map(|v| v.to_string())
-            .unwrap_or_default(),
-        "TIME" => row
-            .try_get::<Option<chrono::NaiveTime>, _>(index)
-            .ok()
-            .flatten()
-            .map(|v| v.to_string())
-            .unwrap_or_default(),
-        "DATETIME" | "TIMESTAMP" => row
-            .try_get::<Option<chrono::NaiveDateTime>, _>(index)
-            .ok()
-            .flatten()
-            .map(|v| v.to_string())
-            .unwrap_or_default(),
-        _ => row
-            .try_get::<Option<String>, _>(index)
-            .ok()
-            .flatten()
-            .unwrap_or_default(),
+impl CellValue {
+    pub fn null() -> Self {
+        Self { value: "NULL".to_string(), is_null: true }
+    }
+
+    pub fn from_option(opt: Option<String>) -> Self {
+        match opt {
+            Some(v) => Self { value: v, is_null: false },
+            None => Self::null(),
+        }
     }
 }
 
@@ -84,16 +43,25 @@ impl Database {
         Ok(tables)
     }
 
-    pub async fn get_data(&self, table_name: &str) -> Result<Vec<Vec<String>>, Error> {
-        let rows = sqlx::query(format!("SELECT * FROM {table_name} limit 50").as_str()).fetch_all(&self.pool).await?;
+    pub async fn get_data(&self, table_name: &str) -> Result<Vec<Vec<CellValue>>, Error> {
+        let columns = self.get_columns(table_name).await?;
+        let select_cols = columns
+            .iter()
+            .map(|c| format!("CAST(`{c}` AS CHAR) AS `{c}`"))
+            .collect::<Vec<_>>()
+            .join(", ");
+
+        let query = format!("SELECT {select_cols} FROM `{table_name}` LIMIT 50");
+        let rows = sqlx::query(&query).fetch_all(&self.pool).await?;
 
         let rows = rows
             .iter()
             .map(|row| {
                 (0..row.len())
-                    .map(|i| get_column_value_as_string(row, i))
-                    .collect::<Vec<String>>()
-            }).collect::<Vec<Vec<String>>>();
+                    .map(|i| CellValue::from_option(row.get::<Option<String>, _>(i)))
+                    .collect::<Vec<CellValue>>()
+            })
+            .collect::<Vec<Vec<CellValue>>>();
         Ok(rows)
     }
 
