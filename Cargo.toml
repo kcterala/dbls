@@ -9,3 +9,4 @@ crossterm = "0.28"
 sqlx = { version = "0.8.6", features = ["runtime-tokio", "mysql", "chrono"] }
 chrono = "0.4"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+fuzzy-matcher = "0.3"

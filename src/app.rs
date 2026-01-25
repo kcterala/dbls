@@ -1,3 +1,4 @@
+use fuzzy_matcher::{FuzzyMatcher, skim::SkimMatcherV2};
 use ratatui::widgets::ListState;
 use std::vec;
 
@@ -8,6 +9,9 @@ pub struct App {
     pub tables_list: TableList,
     pub focus: Focus,
     pub table_data: TableData,
+    pub search_mode: Option<SearchMode>,
+    pub search_string: String,
+    pub matcher: SkimMatcherV2,
 }
 
 #[derive(PartialEq)]
@@ -15,6 +19,11 @@ pub enum Focus {
     TableView,
     QueryView,
     DataView,
+}
+
+#[derive(PartialEq)]
+pub enum SearchMode {
+    Table,
 }
 
 pub struct TableList {
@@ -40,6 +49,9 @@ impl Default for App {
                 column_headers: vec![],
                 rows: vec![],
             },
+            search_mode: None,
+            search_string: String::new(),
+            matcher: SkimMatcherV2::default(),
         }
     }
 }
@@ -55,5 +67,17 @@ impl App {
 
     pub fn quit(&mut self) {
         self.running = false;
+    }
+
+    pub fn get_filtered_tables(&self) -> Vec<String> {
+        if self.search_string.is_empty() {
+            return self.tables_list.tables.clone();
+        }
+
+        self.tables_list.tables
+            .iter()
+            .filter(|table| self.matcher.fuzzy_match(table, &self.search_string).is_some())
+            .cloned()
+            .collect()
     }
 }

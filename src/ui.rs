@@ -9,7 +9,7 @@ use ratatui::{
         Modifier, Style,
         palette::tailwind::{self, SLATE},
     },
-    widgets::{Block, BorderType, Borders, Cell, List, ListItem, Padding, Paragraph, Row, Table},
+    widgets::{Block, BorderType, Borders, Cell, List, Padding, Paragraph, Row, Table},
 };
 
 mod utils;
@@ -67,28 +67,44 @@ pub fn render_right_chunks(frame: &mut Frame, app: &mut App, right: Rect) {
 }
 
 pub fn render_schema(frame: &mut Frame, app: &mut App, table_area: Rect) {
-    let table_items: Vec<ListItem> = app
-        .tables_list
-        .tables
-        .iter()
-        .map(|t| ListItem::new(t.as_str()))
-        .collect();
-
     let block = Block::default()
         .borders(Borders::ALL)
         .border_type(BorderType::Double)
-        .padding(Padding::new(2, 2, 1, 1))
+        .padding(Padding::new(1, 1, 1, 0))
         .border_style(get_focus_view_style_or_default(app, Focus::TableView))
         .title(get_title("Tables"))
         .title_alignment(Alignment::Center);
 
-    let tables_list = List::new(table_items)
-        .block(block)
+    let inner_area = block.inner(table_area);
+    frame.render_widget(block, table_area);
+
+    // Split inner area for search box (if in search mode) and list
+    let (search_area, list_area) = if app.search_mode.is_some() {
+        let chunks = Layout::vertical([Constraint::Length(1), Constraint::Min(1)]).split(inner_area);
+        (Some(chunks[0]), chunks[1])
+    } else {
+        (None, inner_area)
+    };
+
+    // Render search input if in search mode
+    if let Some(area) = search_area {
+        let input = Paragraph::new(format!("/{}", app.search_string))
+            .style(Style::default().fg(tailwind::YELLOW.c100));
+        frame.render_widget(input, area);
+    }
+
+    let display_tables = if app.search_mode.is_some() {
+        app.get_filtered_tables()
+    } else {
+        app.tables_list.tables.clone()
+    };
+
+    let tables_list = List::new(display_tables)
         .highlight_style(SELECTED_STYLE)
         .highlight_symbol("> ")
         .highlight_spacing(ratatui::widgets::HighlightSpacing::Always);
 
-    frame.render_stateful_widget(tables_list, table_area, &mut app.tables_list.state);
+    frame.render_stateful_widget(tables_list, list_area, &mut app.tables_list.state);
 }
 
 pub fn render_table_data(frame: &mut Frame, app: &mut App, data_area: Rect) {
